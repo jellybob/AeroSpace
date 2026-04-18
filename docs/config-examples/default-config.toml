@@ -79,6 +79,16 @@ on-mode-changed = []
     outer.top =        0
     outer.right =      0
 
+# Maximum width (in pixels) for each column in the tiling layout, per workspace.
+# When a column would be wider than max-width, it is capped at that width.
+# If the total width of all capped columns is less than the screen width, the layout
+# is centered horizontally. Useful on ultrawide monitors.
+# 0 = no limit (default). Supports per-monitor values (same syntax as gaps).
+# Fallback value (if you omit the key): workspace-max-width = {}
+# [workspace-max-width]
+#     "1" = 1800
+#     "code" = [{ monitor.main = 0 }, { monitor."LG" = 2400 }, 1800]
+
 # 'main' binding mode declaration
 # See: https://nikitabobko.github.io/AeroSpace/guide#binding-modes
 # 'main' binding mode must be always presented

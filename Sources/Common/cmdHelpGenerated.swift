@@ -1,6 +1,9 @@
 // FILE IS GENERATED FROM docs/aerospace-*.adoc files
 // TO REGENERATE THE FILE RUN generate.sh
 
+let adjust_max_width_help_generated = """
+    USAGE: adjust-max-width [-h|--help] [--workspace <workspace>] [+|-]<pixels>
+    """
 let balance_sizes_help_generated = """
     USAGE: balance-sizes [-h|--help] [--workspace <workspace>]
     """

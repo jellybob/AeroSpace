@@ -502,4 +502,58 @@ final class ConfigTest: XCTestCase {
         assertEquals(colemakConfig.keyMapping, KeyMapping(preset: .colemak, rawKeyNotationToKeyCode: [:]))
         assertEquals(colemakConfig.keyMapping.resolve()["f"], .e)
     }
+
+    func testParseWorkspaceMaxWidth() {
+        // Simple integer constant per workspace
+        let (config1, errors1) = parseConfig(
+            """
+            [workspace-max-width]
+                "1" = 1800
+                "code" = 2400
+            """,
+        )
+        assertEquals(errors1, [])
+        assertEquals(config1.workspaceMaxWidth["1"], .constant(1800))
+        assertEquals(config1.workspaceMaxWidth["code"], .constant(2400))
+
+        // Zero means no limit
+        let (config2, errors2) = parseConfig(
+            """
+            [workspace-max-width]
+                "browser" = 0
+            """,
+        )
+        assertEquals(errors2, [])
+        assertEquals(config2.workspaceMaxWidth["browser"], .constant(0))
+
+        // Per-monitor DynamicConfigValue syntax
+        let (config3, errors3) = parseConfig(
+            """
+            [workspace-max-width]
+                "1" = [{ monitor.main = 0 }, 1800]
+            """,
+        )
+        assertEquals(errors3, [])
+        assertEquals(config3.workspaceMaxWidth["1"], .perMonitor([PerMonitorValue(description: .main, value: 0)], default: 1800))
+
+        // Empty table is valid
+        let (config4, errors4) = parseConfig(
+            """
+            [workspace-max-width]
+            """,
+        )
+        assertEquals(errors4, [])
+        assertEquals(config4.workspaceMaxWidth, [:])
+
+        // Default config has no max-width entries
+        assertEquals(defaultConfig.workspaceMaxWidth, [:])
+
+        // Wrong type produces an error
+        let (_, errors5) = parseConfig(
+            """
+            workspace-max-width = 1800
+            """,
+        )
+        XCTAssertFalse(errors5.isEmpty)
+    }
 }

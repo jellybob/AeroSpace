@@ -4,11 +4,23 @@ extension Workspace {
     @MainActor
     func layoutWorkspace() async throws {
         if isEffectivelyEmpty { return }
-        let rect = workspaceMonitor.visibleRectPaddedByOuterGaps
+        let context = LayoutContext(self)
+        var rect = workspaceMonitor.visibleRectPaddedByOuterGaps
+
+        // For vertical or accordion root containers, apply max-width by constraining the workspace rect.
+        // Horizontal tiles root containers handle max-width per-column inside layoutTilesWithMaxWidth.
+        let maxW = CGFloat(context.resolvedMaxWidth)
+        let root = rootTilingContainer
+        if maxW > 0 && !(root.orientation == .h && root.layout == .tiles) && rect.width > maxW {
+            let excess = rect.width - maxW
+            rect = Rect(topLeftX: rect.topLeftX + excess / 2, topLeftY: rect.topLeftY,
+                        width: maxW, height: rect.height)
+        }
+
         // If monitors are aligned vertically and the monitor below has smaller width, then macOS may not allow the
         // window on the upper monitor to take full width. rect.height - 1 resolves this problem
         // But I also faced this problem in monitors horizontal configuration. ¯\_(ツ)_/¯
-        try await layoutRecursive(rect.topLeftCorner, width: rect.width, height: rect.height - 1, virtual: rect, LayoutContext(self))
+        try await layoutRecursive(rect.topLeftCorner, width: rect.width, height: rect.height - 1, virtual: rect, context)
     }
 }
 
@@ -57,11 +69,14 @@ extension TreeNode {
 private struct LayoutContext {
     let workspace: Workspace
     let resolvedGaps: ResolvedGaps
+    let resolvedMaxWidth: Int // 0 = no limit
 
     @MainActor
     init(_ workspace: Workspace) {
         self.workspace = workspace
         self.resolvedGaps = ResolvedGaps(gaps: config.gaps, monitor: workspace.workspaceMonitor)
+        self.resolvedMaxWidth = config.workspaceMaxWidth[workspace.name]?
+            .getValue(for: workspace.workspaceMonitor) ?? 0
     }
 }
 
@@ -105,6 +120,12 @@ extension Window {
 extension TilingContainer {
     @MainActor
     fileprivate func layoutTiles(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+        let maxW = CGFloat(context.resolvedMaxWidth)
+        if orientation == .h && maxW > 0 && isRootContainer {
+            try await layoutTilesWithMaxWidth(point, width: width, height: height, virtual: virtual, context, maxWidth: maxW)
+            return
+        }
+
         var point = point
         var virtualPoint = virtual.topLeftCorner
 
@@ -135,6 +156,38 @@ extension TilingContainer {
             )
             virtualPoint = orientation == .h ? virtualPoint.addingXOffset(child.hWeight) : virtualPoint.addingYOffset(child.vWeight)
             point = orientation == .h ? point.addingXOffset(child.hWeight) : point.addingYOffset(child.vWeight)
+        }
+    }
+
+    // Layout the root horizontal tiles container with per-column max-width capping and centering.
+    // Each column is capped at maxWidth pixels; the aggregate is centered in the available width.
+    @MainActor
+    private func layoutTilesWithMaxWidth(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual _: Rect, _ context: LayoutContext, maxWidth: CGFloat) async throws {
+        // Update weights using the same delta logic as normal layoutTiles (preserves tree state)
+        guard let delta = (width - CGFloat(children.sumOfDouble { $0.getWeight(.h) }))
+            .div(children.count) else { return }
+
+        let rawGap = context.resolvedGaps.inner.get(.h).toDouble()
+        var effectiveWidths: [CGFloat] = []
+        for child in children {
+            child.setWeight(.h, child.getWeight(.h) + delta)
+            effectiveWidths.append(min(child.hWeight, maxWidth))
+        }
+
+        // Calculate total used width and centering offset
+        let gapsTotal = rawGap * CGFloat(max(0, children.count - 1))
+        let totalUsed = effectiveWidths.reduce(0, +) + gapsTotal
+        let centeringOffset = max(0, (width - totalUsed) / 2)
+
+        // Layout children left-to-right with capped widths and rawGap spacing between them
+        var x = point.x + centeringOffset
+        for (i, child) in children.enumerated() {
+            let childWidth = effectiveWidths[i]
+            let childPoint = CGPoint(x: x, y: point.y)
+            let childVirtual = Rect(topLeftX: x, topLeftY: point.y, width: childWidth, height: height)
+            try await child.layoutRecursive(childPoint, width: childWidth, height: height,
+                                            virtual: childVirtual, context)
+            x += childWidth + rawGap
         }
     }
 

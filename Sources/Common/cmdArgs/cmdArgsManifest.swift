@@ -3,6 +3,7 @@ public enum CmdKind: String, CaseIterable, Equatable, Sendable {
 
     case _false = "false"
     case _true = "true"
+    case adjustMaxWidth = "adjust-max-width"
     case balanceSizes = "balance-sizes"
     case close
     case closeAllWindowsButCurrent = "close-all-windows-but-current"
@@ -52,6 +53,8 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
                 result[kind.rawValue] = SubCommandParser(FalseCmdArgs.init)
             case ._true:
                 result[kind.rawValue] = SubCommandParser(TrueCmdArgs.init)
+            case .adjustMaxWidth:
+                result[kind.rawValue] = SubCommandParser(parseAdjustMaxWidthCmdArgs)
             case .balanceSizes:
                 result[kind.rawValue] = SubCommandParser(BalanceSizesCmdArgs.init)
             case .close:

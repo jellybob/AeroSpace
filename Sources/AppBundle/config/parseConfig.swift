@@ -123,6 +123,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
 
     "gaps": Parser(\.gaps, parseGaps),
     "workspace-to-monitor-force-assignment": Parser(\.workspaceToMonitorForceAssignment, parseWorkspaceToMonitorAssignment),
+    "workspace-max-width": Parser(\.workspaceMaxWidth, parseWorkspaceMaxWidth),
     "on-window-detected": Parser(\.onWindowDetected, parseOnWindowDetectedArray),
 
     // Deprecated
@@ -441,6 +442,18 @@ extension Json.JsonDict {
 
         return raw
     }
+}
+
+func parseWorkspaceMaxWidth(_ raw: Json, _ backtrace: ConfigBacktrace, _ errors: inout [ConfigParseError]) -> [String: DynamicConfigValue<Int>] {
+    guard let rawTable = raw.asDictOrNil else {
+        errors += [expectedActualTypeError(expected: .table, actual: raw.tomlType, backtrace)]
+        return [:]
+    }
+    var result: [String: DynamicConfigValue<Int>] = [:]
+    for (workspaceName, rawValue) in rawTable {
+        result[workspaceName] = parseDynamicValue(rawValue, ofType: Int.self, 0, backtrace + .key(workspaceName), &errors)
+    }
+    return result
 }
 
 func unknownKeyError(_ backtrace: ConfigBacktrace) -> ConfigParseError {

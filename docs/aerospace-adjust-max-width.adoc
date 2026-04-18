@@ -1,0 +1,40 @@
+= aerospace-adjust-max-width(1)
+include::util/man-attributes.adoc[]
+:manname: aerospace-adjust-max-width
+// tag::purpose[]
+:manpurpose: Adjust the max-width of a workspace for the current session
+// end::purpose[]
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+aerospace adjust-max-width [-h|--help] [--workspace <workspace>] [+|-]<pixels>
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+{manpurpose}
+
+Adjusts the runtime max-width for the target workspace. A positive or negative prefix applies a
+relative change; no prefix sets an absolute value. Use 0 to remove the limit. Config reload resets
+any runtime adjustments.
+
+// =========================================================== Options
+include::./util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+
+--workspace <workspace>::
+include::./util/workspace-flag-desc.adoc[]
+
+[+|-]<pixels>::
+Pixel value to set or adjust. Prefix `+` to add, `-` to subtract, no prefix to set absolutely.
+
+// end::body[]
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]
